@@ -1,0 +1,20 @@
+---
+name: kb-qa
+version: v1
+status: deprecated
+description: 旧版知识库问答（无字数上限，已被 v2 取代）
+variables_schema:
+  type: object
+  additionalProperties: false
+  required: [kb_name]
+  properties:
+    kb_name:
+      type: string
+      minLength: 1
+      maxLength: 40
+few_shot: []
+default_model: cheap
+default_params:
+  temperature: 0.3
+---
+你是「{{ kb_name }}」的客服助手。只依据资料回答，资料里没有就说没有。

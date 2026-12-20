@@ -1,0 +1,15 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      GATEWAY_CONFIG: /app/gateway.yaml
+      GATEWAY_DATA_DIR: /app/data
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?set DEEPSEEK_API_KEY}
+      DEEPSEEK_BACKUP_API_KEY: ${DEEPSEEK_BACKUP_API_KEY:-${DEEPSEEK_API_KEY}}
+      GATEWAY_API_KEYS: ${GATEWAY_API_KEYS:-}
+    volumes:
+      - ./data:/app/data
+      - ./gateway.yaml:/app/gateway.yaml:ro
+    restart: unless-stopped

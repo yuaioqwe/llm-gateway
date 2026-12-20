@@ -1,0 +1,96 @@
+# llm-gateway 配置示例：cp gateway.example.yaml gateway.yaml，再 export GATEWAY_CONFIG=gateway.yaml
+#
+# 原则：配置文件只写 api_key_env（变量名），密钥永远只存在环境变量里，可以放心进版本库。
+
+providers:
+  deepseek:
+    name: deepseek
+    base_url: https://api.deepseek.com
+    api_key_env: DEEPSEEK_API_KEY
+    timeout_seconds: 60
+    connect_timeout_seconds: 5
+    input_price_per_1m: 0.27      # USD / 1M tokens
+    output_price_per_1m: 1.10
+    structured_output_mode: json_object   # DeepSeek 只保证"是 JSON"，Schema 靠本地校验
+    supports_streaming: true
+    supports_structured_output: true
+    supports_tool_calling: true
+
+  deepseek-backup:
+    name: deepseek-backup
+    base_url: https://api.deepseek.com
+    api_key_env: DEEPSEEK_BACKUP_API_KEY
+    input_price_per_1m: 0.27
+    output_price_per_1m: 1.10
+    structured_output_mode: json_object
+
+  openai-strict:
+    name: openai-strict
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    input_price_per_1m: 2.50
+    output_price_per_1m: 10.00
+    structured_output_mode: json_schema    # 原生严格 Schema
+    supports_tool_calling: true
+
+routes:
+  general:
+    alias: general
+    entries:
+      - provider: deepseek
+        model: deepseek-chat
+        priority: 0
+        weight: 3          # 加权轮询：承担 3/4 流量
+      - provider: deepseek-backup
+        model: deepseek-chat
+        priority: 1
+        weight: 1
+
+  # 适合"必须严格 JSON"的场景：只有支持原生 json_schema 的供应商能承接
+  strict-json:
+    alias: strict-json
+    entries:
+      - provider: openai-strict
+        model: gpt-4o-mini
+        priority: 0
+        weight: 1
+      - provider: deepseek
+        model: deepseek-chat
+        priority: 1
+        weight: 1
+
+  cheap:
+    alias: cheap
+    entries:
+      - provider: deepseek
+        model: deepseek-chat
+        priority: 0
+        weight: 1
+
+retry:
+  max_attempts_per_route: 2
+  backoff_base_seconds: 0.2
+  backoff_max_seconds: 2.0
+  jitter_ratio: 0.1
+  failover_on_connect_error: true     # DNS/连不上：直接换候选，不在同域名重试
+
+circuit:
+  failure_threshold: 3
+  cooldown_seconds: 15
+
+limits:
+  max_concurrency: 16                 # 在途并发上限（比 QPS 更能保护上游）
+  queue_timeout_seconds: 5            # 排队等待；超时直接 429
+  idempotency_ttl_seconds: 600
+
+rate_limit:
+  enabled: true
+  requests_per_minute: 120
+  burst: 20
+
+security:
+  require_auth: true
+  api_keys: []                        # 建议用 GATEWAY_API_KEYS=a,b 注入，不写文件
+
+data_dir: data
+default_alias: general

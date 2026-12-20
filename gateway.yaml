@@ -1,0 +1,59 @@
+# llm-gateway 最小配置（day1）：一个 provider + 一个别名 general
+providers:
+  deepseek:
+    name: deepseek
+    base_url: https://api.deepseek.com
+    api_key_env: DEEPSEEK_API_KEY
+    timeout_seconds: 60
+    connect_timeout_seconds: 5
+    input_price_per_1m: 0.27
+    output_price_per_1m: 1.10
+    structured_output_mode: json_object
+    supports_streaming: true
+    supports_structured_output: true
+    supports_tool_calling: true
+
+  # 备用候选：当前用同一账号的另一把 key 占位，正式环境替换成独立供应商/key；
+  # weight=0 表示正常流量不分配，只在主候选失败时按 priority 降级。
+  deepseek-backup:
+    name: deepseek-backup
+    base_url: https://api.deepseek.com
+    api_key_env: DEEPSEEK_BACKUP_API_KEY
+    timeout_seconds: 60
+    connect_timeout_seconds: 5
+    input_price_per_1m: 0.27
+    output_price_per_1m: 1.10
+    structured_output_mode: json_object
+    supports_streaming: true
+    supports_structured_output: true
+    supports_tool_calling: true
+
+routes:
+  general:
+    alias: general
+    entries:
+      - provider: deepseek
+        model: deepseek-chat
+        priority: 0
+        weight: 1
+      - provider: deepseek-backup
+        model: deepseek-chat
+        priority: 1
+        weight: 0
+
+default_alias: general
+data_dir: data
+
+# 可选：Prompt 金丝雀。请求基线版本时按 run_id/request_id 稳定分流；默认关闭。
+# prompt_rollout:
+#   enabled: true
+#   name: kb-qa
+#   baseline_version: v2
+#   canary_version: v3
+#   canary_percent: 10
+
+# 可选：网关侧平台级硬预算（按 SQLite 账本统计；Agent 侧仍负责单任务软预算）。
+# budget:
+#   enabled: true
+#   max_cost_usd: 5.0
+#   window: day
